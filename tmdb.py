@@ -6,6 +6,7 @@ import json
 import math
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -268,6 +269,14 @@ def _genres_from_ids(genre_ids: list[int] | None) -> str:
     return ", ".join(names) if names else ""
 
 
+class TMDBRequestError(RuntimeError):
+    """A safe-to-display TMDB failure with no request URL or credential data."""
+
+
+class TMDBConfigurationError(TMDBRequestError):
+    """The server is missing the TMDB credential required for live movie data."""
+
+
 def _http_get(url: str, timeout: int = 8) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
@@ -276,8 +285,21 @@ def _http_get(url: str, timeout: int = 8) -> dict[str, Any]:
             "Accept": "application/json",
         },
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in {401, 403}:
+            message = f"TMDB rejected the server API key (HTTP {exc.code}); check TMDB_API_KEY."
+        elif exc.code == 429:
+            message = "TMDB rate limit reached (HTTP 429); retry after a short delay."
+        else:
+            message = f"TMDB returned HTTP {exc.code}."
+        raise TMDBRequestError(message) from None
+    except urllib.error.URLError:
+        raise TMDBRequestError("Could not reach TMDB from the server; check outbound network access.") from None
+    except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        raise TMDBRequestError("TMDB did not return a valid response; retry the request.") from None
 
 
 def _normalize_tmdb_item(
@@ -360,7 +382,7 @@ def fetch_latest_movies(
 ) -> list[dict[str, Any]]:
     """Fetch recently released movies up to today, sorted newest first."""
     if not api_key:
-        return []
+        raise TMDBConfigurationError("TMDB_API_KEY is not configured on the server.")
 
     cache_key = f"latest:{region}:{language}:{page}"
     now = time.time()
@@ -388,28 +410,36 @@ def fetch_latest_movies(
 
     items: list[dict[str, Any]] = []
     seen_ids: set[int] = set()
+    successful_requests = 0
+    request_errors: list[TMDBRequestError] = []
 
     try:
         data = _http_get(url_discover)
+        successful_requests += 1
         for raw in data.get("results", []):
             mid = raw.get("id")
             if mid and mid not in seen_ids:
                 seen_ids.add(mid)
                 items.append(raw)
-    except Exception:
-        pass
+    except TMDBRequestError as exc:
+        request_errors.append(exc)
 
     # Also incorporate now_playing for popular current theatrical runs in the region
     try:
         url_now_playing = f"https://api.themoviedb.org/3/movie/now_playing?api_key={api_key}&language={language}&region={region}&page={page}"
         np_data = _http_get(url_now_playing)
+        successful_requests += 1
         for raw in np_data.get("results", []):
             mid = raw.get("id")
             if mid and mid not in seen_ids:
                 seen_ids.add(mid)
                 items.append(raw)
-    except Exception:
-        pass
+    except TMDBRequestError as exc:
+        request_errors.append(exc)
+
+    if successful_requests == 0:
+        detail = request_errors[0] if request_errors else "TMDB returned no response."
+        raise TMDBRequestError(f"Latest movies are unavailable. {detail}")
 
     normalized: list[dict[str, Any]] = []
     for raw in items:
@@ -437,7 +467,7 @@ def fetch_upcoming_movies(
 ) -> list[dict[str, Any]]:
     """Fetch genuinely upcoming movies scheduled for future release, sorted nearest first."""
     if not api_key:
-        return []
+        raise TMDBConfigurationError("TMDB_API_KEY is not configured on the server.")
 
     cache_key = f"upcoming:{region}:{language}:{page}"
     now = time.time()
@@ -451,19 +481,26 @@ def fetch_upcoming_movies(
 
     items: list[dict[str, Any]] = []
     seen_ids: set[int] = set()
+    successful_requests = 0
+    request_errors: list[TMDBRequestError] = []
 
     # Query upcoming endpoint
     for p in (page, page + 1):
         try:
             url = f"https://api.themoviedb.org/3/movie/upcoming?api_key={api_key}&language={language}&region={region}&page={p}"
             data = _http_get(url)
+            successful_requests += 1
             for raw in data.get("results", []):
                 mid = raw.get("id")
                 if mid and mid not in seen_ids:
                     seen_ids.add(mid)
                     items.append(raw)
-        except Exception:
-            pass
+        except TMDBRequestError as exc:
+            request_errors.append(exc)
+
+    if successful_requests == 0:
+        detail = request_errors[0] if request_errors else "TMDB returned no response."
+        raise TMDBRequestError(f"Upcoming movies are unavailable. {detail}")
 
     normalized: list[dict[str, Any]] = []
     for raw in items:
@@ -485,7 +522,7 @@ def fetch_upcoming_movies(
 def fetch_tmdb_movie_detail(api_key: str, movie_id: str | int) -> dict[str, Any] | None:
     """Fetch full movie details and credits from TMDB for a specific movie ID."""
     if not api_key:
-        return None
+        raise TMDBConfigurationError("TMDB_API_KEY is not configured on the server.")
 
     raw_id = str(movie_id)
     if raw_id.startswith("tmdb-"):
@@ -501,10 +538,7 @@ def fetch_tmdb_movie_detail(api_key: str, movie_id: str | int) -> dict[str, Any]
             return cached_data
 
     url = f"https://api.themoviedb.org/3/movie/{raw_id}?api_key={api_key}&language=en-US&append_to_response=credits"
-    try:
-        data = _http_get(url)
-    except Exception:
-        return None
+    data = _http_get(url)
 
     today_dt = datetime.date.today()
     norm = _normalize_tmdb_item(data, today_dt, category="detail")
@@ -629,6 +663,18 @@ def discover_tmdb_movies(
 
             # Industry filtering for local catalogue
             INDIAN_TITLES = {"3 Idiots", "Zindagi Na Milegi Dobara", "Drishyam"}
+            local_origin = {
+                "3 idiots": ("hi", ["IN"]),
+                "zindagi na milegi dobara": ("hi", ["IN"]),
+                "drishyam": ("hi", ["IN"]),
+                "parasite": ("ko", ["KR"]),
+                "interstellar": ("en", ["US"]),
+            }
+            for movie in raw_items:
+                language, countries = local_origin.get(movie.get("title", "").casefold(), ("", []))
+                if language:
+                    movie.setdefault("original_language", language)
+                    movie.setdefault("origin_country", countries)
             if industry == "bollywood":
                 raw_items = [m for m in raw_items if m.get("title") in INDIAN_TITLES]
             elif industry == "hollywood":
@@ -790,15 +836,18 @@ def discover_tmdb_movies(
                     b_name, b_params, b_pg = task
                     try:
                         results, tot_r, _ = _fetch_tmdb_page(endpoint_url, b_params, b_pg)
-                        return b_name, results, tot_r
+                        return b_name, results, tot_r, False
                     except Exception:
-                        return b_name, [], 0
+                        return b_name, [], 0, True
 
                 by_bucket: dict[str, list[dict[str, Any]]] = {b["name"]: [] for b in bucket_definitions}
                 bucket_totals: dict[str, int] = {}
+                successful_requests = 0
 
                 with ThreadPoolExecutor(max_workers=min(8, len(req_tasks))) as executor:
-                    for b_name, res_items, tot_r in executor.map(_exec_task, req_tasks):
+                    for b_name, res_items, tot_r, failed in executor.map(_exec_task, req_tasks):
+                        if not failed:
+                            successful_requests += 1
                         if b_name not in bucket_totals:
                             bucket_totals[b_name] = tot_r
                         for raw in res_items:
@@ -816,6 +865,9 @@ def discover_tmdb_movies(
                             if gid and gid not in raw.get("genre_ids", []):
                                 continue
                             by_bucket[b_name].append(norm)
+
+                if successful_requests == 0:
+                    return _fallback_local()
 
                 # Interleave candidates across industry buckets to create balanced collection
                 seen_pool_ids: set[str] = set()
@@ -1158,7 +1210,12 @@ def recommend_tmdb_movies(
             seen_ids: set[int] = set()
 
             search_url = f"https://api.themoviedb.org/3/search/movie?{urllib.parse.urlencode({'api_key': api_key, 'query': title_clean, 'language': 'en-US', 'page': '1'})}"
-            search_data = _http_get(search_url)
+            try:
+                search_data = _http_get(search_url)
+            except TMDBRequestError:
+                # Keep the local recommendation engine usable when TMDB is
+                # temporarily unavailable or its deployment key is invalid.
+                search_data = {"results": []}
             hits = search_data.get("results", [])
             if hits:
                 tmdb_movie = _normalize_tmdb_item(hits[0], today_dt, category="selected")

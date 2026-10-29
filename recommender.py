@@ -401,6 +401,9 @@ class MovieRecommender:
             recs, _ = self.recommend_by_industry(industry=ind_clean, limit=limit)
             return None, recs, not_found
 
+        if title and not_found:
+            return None, [], True
+
         return None, self.all_movies()[:limit], not_found
 
     def reload(self, movies: pd.DataFrame) -> None:

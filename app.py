@@ -19,6 +19,8 @@ from flask import Flask, jsonify, render_template, request
 
 from recommender import MovieRecommender, normalize_movies
 from tmdb import (
+    TMDBConfigurationError,
+    TMDBRequestError,
     fetch_latest_movies,
     fetch_upcoming_movies,
     fetch_tmdb_movie_detail,
@@ -44,7 +46,14 @@ def load_catalogue(path: Path = DEFAULT_DATA) -> pd.DataFrame:
 
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
-    app = Flask(__name__, template_folder="templates", static_folder="static")
+    # Vercel serves files from public/ through its CDN. Keep Flask's local
+    # development static route pointed at the same files and URL prefix.
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder=str(BASE_DIR / "public" / "static"),
+        static_url_path="/static",
+    )
     app.config.update(JSON_SORT_KEYS=False, MAX_CONTENT_LENGTH=2 * 1024 * 1024)
     if test_config:
         app.config.update(test_config)
@@ -227,6 +236,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "category": "latest",
                 "region": region,
             })
+        except TMDBConfigurationError as exc:
+            return jsonify({"success": False, "error": str(exc), "data": []}), 503
+        except TMDBRequestError as exc:
+            return jsonify({"success": False, "error": str(exc), "data": []}), 502
         except Exception as exc:
             return jsonify({"success": False, "error": f"Failed to fetch latest movies: {exc}", "data": []}), 500
 
@@ -255,6 +268,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "category": "upcoming",
                 "region": region,
             })
+        except TMDBConfigurationError as exc:
+            return jsonify({"success": False, "error": str(exc), "data": []}), 503
+        except TMDBRequestError as exc:
+            return jsonify({"success": False, "error": str(exc), "data": []}), 502
         except Exception as exc:
             return jsonify({"success": False, "error": f"Failed to fetch upcoming movies: {exc}", "data": []}), 500
 
@@ -264,8 +281,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if found is not None:
             return jsonify({"success": True, "data": found})
         # If not in local catalogue, check TMDB if key is available
-        if tmdb_api_key and (movie_id.startswith("tmdb-") or movie_id.isdigit()):
-            tmdb_movie = fetch_tmdb_movie_detail(tmdb_api_key, movie_id)
+        if movie_id.startswith("tmdb-") or movie_id.isdigit():
+            try:
+                tmdb_movie = fetch_tmdb_movie_detail(tmdb_api_key, movie_id)
+            except TMDBConfigurationError as exc:
+                return jsonify({"success": False, "error": str(exc)}), 503
+            except TMDBRequestError as exc:
+                return jsonify({"success": False, "error": str(exc)}), 502
             if tmdb_movie is not None:
                 return jsonify({"success": True, "data": tmdb_movie})
         return jsonify({"success": False, "error": f'Movie ID "{movie_id}" was not found.'}), 404

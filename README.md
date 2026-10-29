@@ -33,14 +33,15 @@ personalized-movie-intelligence/
 ├── README.md               # Project documentation and setup guide
 ├── data/
 │   └── movies.csv          # Starter catalogue with movie metadata
-├── static/
-│   ├── css/
-│   │   └── style.css       # Responsive dark-theme cinematic styles
-│   ├── js/
-│   │   └── main.js         # Frontend application logic, DOM binding, and API client
-│   └── images/
-│       ├── hero-cosmos.svg # Hero header graphic
-│       └── posters/        # Local SVG artwork fallbacks for catalogue movies
+├── public/
+│   └── static/
+│       ├── css/
+│       │   └── style.css       # Responsive dark-theme cinematic styles
+│       ├── js/
+│       │   └── main.js         # Frontend application logic, DOM binding, and API client
+│       └── images/
+│           ├── hero-cosmos.svg # Hero header graphic
+│           └── posters/        # Local SVG artwork fallbacks for catalogue movies
 ├── templates/
 │   └── index.html          # Single-page application HTML template
 └── tests/

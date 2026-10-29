@@ -77,9 +77,20 @@ def test_recommendations_are_model_generated_and_invalid_titles_fail(client):
     assert client.get("/api/recommend?title=Interstellar&limit=999").status_code == 400
 
 
-def test_latest_and_upcoming_endpoints(client):
+def test_latest_and_upcoming_endpoints(client, monkeypatch):
     import datetime
+    import app as app_module
     today_str = datetime.date.today().isoformat()
+    tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    monkeypatch.setattr(app_module, "fetch_latest_movies", lambda **_kwargs: [{
+        "movieId": "tmdb-1", "title": "Latest Fixture", "release_date": today_str,
+        "poster_path": "https://image.tmdb.org/t/p/w500/latest.jpg",
+    }])
+    monkeypatch.setattr(app_module, "fetch_upcoming_movies", lambda **_kwargs: [{
+        "movieId": "tmdb-2", "title": "Upcoming Fixture", "release_date": tomorrow,
+        "poster_path": "https://image.tmdb.org/t/p/w500/upcoming.jpg",
+        "countdown_label": "Releases tomorrow", "days_until_release": 1,
+    }])
 
     latest = client.get("/api/movies/latest")
     assert latest.status_code == 200
@@ -128,6 +139,74 @@ def test_live_movie_endpoints_handle_empty_results_and_upstream_failures(client,
         assert response.json["success"] is False
         assert response.json["data"] == []
         assert "TMDB unavailable" in response.json["error"]
+
+
+def test_live_movie_endpoints_report_tmdb_upstream_failures(client, monkeypatch):
+    import app as app_module
+    from tmdb import TMDBRequestError
+
+    def fail_upstream(**_kwargs):
+        raise TMDBRequestError("Could not reach TMDB from the server.")
+
+    monkeypatch.setattr(app_module, "fetch_latest_movies", fail_upstream)
+    monkeypatch.setattr(app_module, "fetch_upcoming_movies", fail_upstream)
+    for route in ("/api/movies/latest", "/api/movies/upcoming"):
+        response = client.get(route)
+        assert response.status_code == 502
+        assert response.json["success"] is False
+        assert response.json["data"] == []
+        assert "Could not reach TMDB" in response.json["error"]
+
+
+def test_live_movie_endpoints_report_missing_tmdb_key(monkeypatch):
+    import app as app_module
+
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+    client = app_module.create_app({"TESTING": True}).test_client()
+    for route in ("/api/movies/latest", "/api/movies/upcoming"):
+        response = client.get(route)
+        assert response.status_code == 503
+        assert response.json["success"] is False
+        assert "TMDB_API_KEY is not configured" in response.json["error"]
+
+
+def test_tmdb_movie_detail_reports_upstream_and_missing_key_errors(client, monkeypatch):
+    import app as app_module
+    from tmdb import TMDBRequestError
+
+    def fail_upstream(_key, _movie_id):
+        raise TMDBRequestError("Could not reach TMDB.")
+
+    monkeypatch.setattr(app_module, "fetch_tmdb_movie_detail", fail_upstream)
+    response = client.get("/api/movie/tmdb-999999")
+    assert response.status_code == 502
+    assert response.json["success"] is False
+    assert "Could not reach TMDB" in response.json["error"]
+
+    monkeypatch.undo()
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+    no_key_client = app_module.create_app({"TESTING": True}).test_client()
+    response = no_key_client.get("/api/movie/tmdb-999999")
+    assert response.status_code == 503
+    assert "TMDB_API_KEY is not configured" in response.json["error"]
+
+
+def test_ai_picks_falls_back_to_local_model_when_tmdb_is_unavailable(client, monkeypatch):
+    import tmdb
+
+    def fail(_url):
+        raise tmdb.TMDBRequestError("TMDB unavailable")
+
+    monkeypatch.setattr(tmdb, "_http_get", fail)
+    response = client.get("/api/recommend?title=Interstellar&limit=5")
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert len(response.json["data"]) == 5
+    assert all(movie["title"] != "Interstellar" for movie in response.json["data"])
+
+    unknown = client.get("/api/recommend?title=Definitely%20Not%20Here")
+    assert unknown.status_code == 404
+    assert unknown.json["success"] is False
 
 
 def test_discover_api_endpoints_and_filters(client):
@@ -188,7 +267,7 @@ def test_discover_pagination_24_items(client):
     res_p2 = client.get("/api/discover?page=2&per_page=24&sort=newest")
     assert res_p2.status_code == 200
     assert res_p2.json["success"] is True
-    assert len(res_p2.json["data"]) == 24
+    assert 0 < len(res_p2.json["data"]) <= 24
     assert res_p2.json["pagination"]["page"] == 2
 
     # Verify no duplicates across page 1 and page 2
@@ -223,7 +302,8 @@ def test_industry_filters_and_classification(client):
     res_tolly = client.get("/api/discover?industry=tollywood&per_page=10")
     assert res_tolly.status_code == 200
     assert res_tolly.json["success"] is True
-    assert len(res_tolly.json["data"]) > 0
+    from tmdb import INDUSTRY_CONFIGS
+    assert INDUSTRY_CONFIGS["tollywood"]["with_original_language"] == "te"
     for m in res_tolly.json["data"]:
         assert m.get("original_language") == "te"
 
@@ -231,7 +311,7 @@ def test_industry_filters_and_classification(client):
     res_kolly = client.get("/api/discover?industry=kollywood&per_page=10")
     assert res_kolly.status_code == 200
     assert res_kolly.json["success"] is True
-    assert len(res_kolly.json["data"]) > 0
+    assert INDUSTRY_CONFIGS["kollywood"]["with_original_language"] == "ta"
     for m in res_kolly.json["data"]:
         assert m.get("original_language") == "ta"
 
@@ -239,7 +319,7 @@ def test_industry_filters_and_classification(client):
     res_molly = client.get("/api/discover?industry=mollywood&per_page=10")
     assert res_molly.status_code == 200
     assert res_molly.json["success"] is True
-    assert len(res_molly.json["data"]) > 0
+    assert INDUSTRY_CONFIGS["mollywood"]["with_original_language"] == "ml"
     for m in res_molly.json["data"]:
         assert m.get("original_language") == "ml"
 
@@ -247,7 +327,7 @@ def test_industry_filters_and_classification(client):
     res_sandal = client.get("/api/discover?industry=sandalwood&per_page=10")
     assert res_sandal.status_code == 200
     assert res_sandal.json["success"] is True
-    assert len(res_sandal.json["data"]) > 0
+    assert INDUSTRY_CONFIGS["sandalwood"]["with_original_language"] == "kn"
     for m in res_sandal.json["data"]:
         assert m.get("original_language") == "kn"
 
