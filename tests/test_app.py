@@ -30,6 +30,15 @@ def test_health_and_metadata_endpoints(client):
     assert "Sci-Fi" in metadata.json["data"]["genres"]
 
 
+def test_api_config_reports_secret_presence_without_exposing_the_key(client):
+    response = client.get("/api/config")
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert isinstance(response.json["has_tmdb"], bool)
+    assert "tmdb_api_key" not in response.json
+    assert "TMDB_API_KEY" not in response.get_data(as_text=True)
+
+
 def test_catalogue_pagination_and_filters(client):
     first = client.get("/api/catalogue?page=1&per_page=5")
     assert first.status_code == 200
@@ -95,6 +104,30 @@ def test_latest_and_upcoming_endpoints(client):
             assert m["movieId"].startswith("tmdb-")
             assert "countdown_label" in m
             assert m["days_until_release"] > 0
+
+
+def test_live_movie_endpoints_handle_empty_results_and_upstream_failures(client, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(app_module, "fetch_latest_movies", lambda **_kwargs: [])
+    monkeypatch.setattr(app_module, "fetch_upcoming_movies", lambda **_kwargs: [])
+    for route in ("/api/movies/latest", "/api/movies/upcoming"):
+        response = client.get(route)
+        assert response.status_code == 200
+        assert response.json["success"] is True
+        assert response.json["data"] == []
+
+    def fail_upstream(**_kwargs):
+        raise RuntimeError("TMDB unavailable")
+
+    monkeypatch.setattr(app_module, "fetch_latest_movies", fail_upstream)
+    monkeypatch.setattr(app_module, "fetch_upcoming_movies", fail_upstream)
+    for route in ("/api/movies/latest", "/api/movies/upcoming"):
+        response = client.get(route)
+        assert response.status_code == 500
+        assert response.json["success"] is False
+        assert response.json["data"] == []
+        assert "TMDB unavailable" in response.json["error"]
 
 
 def test_discover_api_endpoints_and_filters(client):
@@ -462,6 +495,31 @@ def test_frontend_optional_inputs_contract(client):
     # Verify input is NOT required
     assert 'required' not in html[title_pos:ind_pos], "Movie name input must not be marked required"
     assert 'recommend-industry-options' in html, "Industry options container must exist"
+
+
+def test_initial_movie_loading_handles_missing_optional_elements_and_is_independent(client):
+    html = client.get("/").data.decode("utf-8")
+    script = client.get("/static/js/main.js").data.decode("utf-8")
+
+    # The retired statistic is absent from the template and must stay optional.
+    assert 'id="stat-movies"' not in html
+    assert "#stat-movies" not in script
+    assert 'id="catalogue-count"' in html
+    assert "Required page element #catalogue-count is missing." in script
+
+    # Live carousels start independently of the metadata/catalogue requests.
+    assert "const latestTask = loadLatestMovies()" in script
+    assert "const upcomingTask = loadUpcomingMovies()" in script
+    assert script.index("const latestTask = loadLatestMovies()") < script.index("api('/api/metadata')")
+    assert "Promise.allSettled([" in script
+
+    # Empty API responses render as an empty state; successful cards keep the
+    # existing poster fallback behavior.
+    assert "Array.isArray(res.data) ? res.data : []" in script
+    assert "renderCards(carousel, state.latestMovies, { latest: true })" in script
+    assert "renderCards(carousel, state.upcomingMovies, { upcoming: true })" in script
+    assert "function safePoster(movie)" in script
+    assert "data-fallback=\"${FALLBACK_POSTER}\"" in script
 
 
 def test_metadata_includes_industries_list(client):

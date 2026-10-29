@@ -16,11 +16,15 @@
   async function loadConfig() {
     try {
       const cfg = await api('/api/config');
-      if (cfg.tmdb_api_key) {
-        tmdb.apiKey    = cfg.tmdb_api_key;
-        tmdb.imageBase = cfg.tmdb_image_base || tmdb.imageBase;
+      // The server intentionally exposes only non-secret configuration.
+      // TMDB_API_KEY remains server-side; the live movie routes use it there.
+      tmdb.imageBase = cfg.tmdb_image_base || tmdb.imageBase;
+      if (cfg.has_tmdb === false) {
+        console.warn('Server-side TMDB_API_KEY is not configured; live movie requests may return no data.');
       }
-    } catch (_e) {}
+    } catch (error) {
+      console.warn('PMI.AI optional API configuration is unavailable.', error);
+    }
   }
 
   async function tmdbEnrich(title, year) {
@@ -231,7 +235,9 @@
     const totalFormatted = total.toLocaleString();
 
     $('#discover-empty').hidden = count !== 0;
-    $('#catalogue-count').textContent = totalFormatted;
+    const catalogueCount = $('#catalogue-count');
+    if (!catalogueCount) throw new Error('Required page element #catalogue-count is missing.');
+    catalogueCount.textContent = totalFormatted;
 
     let statusLabel = '';
     if (state.filters.status === 'upcoming') statusLabel = '  ·  Upcoming';
@@ -378,10 +384,11 @@
 
     try {
       const res = await api(`/api/movies/latest?region=IN&language=en-US${forceRefresh ? '&refresh=1' : ''}`);
-      state.latestMovies = res.data || [];
+      state.latestMovies = Array.isArray(res.data) ? res.data : [];
       renderLatestMovies();
       if (forceRefresh) toast('Refreshed latest releases from TMDB.');
     } catch (err) {
+      console.error('Latest movies could not be loaded.', err);
       // Direct client fallback to TMDB API if key is present
       if (tmdb.apiKey) {
         try {
@@ -433,10 +440,11 @@
 
     try {
       const res = await api(`/api/movies/upcoming?region=IN&language=en-US${forceRefresh ? '&refresh=1' : ''}`);
-      state.upcomingMovies = res.data || [];
+      state.upcomingMovies = Array.isArray(res.data) ? res.data : [];
       renderUpcomingMovies();
       if (forceRefresh) toast('Refreshed upcoming premieres from TMDB.');
     } catch (err) {
+      console.error('Upcoming movies could not be loaded.', err);
       if (carousel) carousel.innerHTML = '';
       if (empty) {
         empty.hidden = false;
@@ -450,46 +458,80 @@
 
   // -- Data loading ---------------------------------------------------------------
   async function loadInitialData() {
+    // These live sections do not depend on catalogue metadata. Start them first
+    // so a catalogue or Discover failure cannot prevent either carousel loading.
+    const latestTask = loadLatestMovies().catch(error => {
+      console.error('Latest movies initialization failed.', error);
+    });
+    const upcomingTask = loadUpcomingMovies().catch(error => {
+      console.error('Upcoming movies initialization failed.', error);
+    });
+
+    const [configResult, metadataResult, catalogueResult] = await Promise.allSettled([
+      loadConfig(),
+      api('/api/metadata'),
+      api('/api/catalogue?page=1&per_page=100&sort=title'),
+    ]);
+
+    if (configResult.status === 'rejected') {
+      console.warn('PMI.AI configuration could not be loaded.', configResult.reason);
+    }
+    state.metadata = metadataResult.status === 'fulfilled' && metadataResult.value.data
+      ? metadataResult.value.data : null;
+    state.allMovies = catalogueResult.status === 'fulfilled' && Array.isArray(catalogueResult.value.data)
+      ? catalogueResult.value.data : [];
+
+    if (metadataResult.status === 'rejected') {
+      console.error('Catalogue metadata could not be loaded.', metadataResult.reason);
+    }
+    if (catalogueResult.status === 'rejected') {
+      console.error('The local catalogue could not be loaded.', catalogueResult.reason);
+    }
+
+    const countElement = $('#catalogue-count');
+    if (countElement) {
+      const count = state.metadata?.catalogue_count ?? state.allMovies.length;
+      countElement.textContent = catalogueResult.status === 'fulfilled' ? String(count) : 'Unavailable';
+    } else {
+      console.error(new Error('Required page element #catalogue-count is missing.'));
+    }
+
     try {
-      const [, metadataResult, catalogueResult] = await Promise.all([
-        loadConfig(),
-        api('/api/metadata'),
-        api('/api/catalogue?page=1&per_page=100&sort=title'),
-      ]);
-      state.metadata      = metadataResult.data;
-      state.allMovies     = catalogueResult.data || [];
-
-      $('#stat-movies').textContent     = String(state.metadata.catalogue_count ?? state.allMovies.length);
-      $('#catalogue-count').textContent = String(state.metadata.catalogue_count ?? state.allMovies.length);
-
       populateFilters();
       populateMovieOptions();
       populateGenrePreferences();
       populateIndustryPreferences();
-
-      // Load live TMDB sections
-      loadLatestMovies();
-      loadUpcomingMovies();
-
-      await enrichMoviePosters(state.allMovies);
-      await fetchDiscover(false);
-      renderWatchlist();
-
-      const featured = state.allMovies.find(m => m.title.toLowerCase() === 'interstellar') || state.allMovies[0];
-      if (featured && $('#featured-poster')) setFeaturedMovie(featured);
-      $('#current-year').textContent = String(new Date().getFullYear());
-      observeSections();
     } catch (error) {
-      $('#movie-grid').innerHTML = '';
-      $('#active-filter-line').textContent = 'The catalogue could not be loaded.';
-      $('#discover-empty').hidden = false;
-      $('#discover-empty h3').textContent = 'The cinema is not connected yet';
-      $('#discover-empty p').textContent  = error.message;
-      $('#stat-movies').textContent       = '&#8212;';
-      $('#catalogue-count').textContent   = 'Unavailable';
-      $('#preference-genres').innerHTML   = '<span class="genre-loading">Genres unavailable until the server starts.</span>';
-      toast(error.message, 'error');
+      // A required UI contract failure is logged clearly, but does not cancel
+      // the independent Live, Upcoming, or Discover requests.
+      console.error('PMI.AI filter controls could not be initialized.', error);
     }
+
+    try {
+      await enrichMoviePosters(state.allMovies);
+    } catch (error) {
+      console.warn('Some catalogue posters could not be enriched.', error);
+    }
+
+    const featured = state.allMovies.find(m => m.title.toLowerCase() === 'interstellar') || state.allMovies[0];
+    if (featured && $('#featured-poster')) setFeaturedMovie(featured);
+
+    try {
+      await fetchDiscover(false);
+    } catch (error) {
+      console.error('Discover movies could not be initialized.', error);
+    }
+
+    try {
+      renderWatchlist();
+    } catch (error) {
+      console.error('The watchlist could not be initialized.', error);
+    }
+    const currentYear = $('#current-year');
+    if (currentYear) currentYear.textContent = String(new Date().getFullYear());
+    observeSections();
+
+    await Promise.allSettled([latestTask, upcomingTask]);
   }
 
   function populateFilters() {
@@ -525,7 +567,9 @@
   }
 
   function populateMovieOptions() {
-    $('#movie-options').innerHTML = state.allMovies
+    const movieOptions = $('#movie-options');
+    if (!movieOptions) return;
+    movieOptions.innerHTML = state.allMovies
       .map(m => `<option value="${escapeHTML(m.title)}"></option>`).join('');
   }
 
@@ -942,6 +986,7 @@
       await enrichMoviePosters(state.discoverMovies);
       renderDiscover();
     } catch (error) {
+      console.error('Discover movies could not be loaded.', error);
       if (counter !== state.requestCounter && !isAppend) return;
       if (!isAppend) {
         state.discoverMovies = [];
@@ -1344,7 +1389,10 @@
     initBrandVideo();
     initRecommendationEnhancements();
     updateWatchlistCounters();
-    loadInitialData();
+    loadInitialData().catch(error => {
+      console.error('PMI.AI initialization failed.', error);
+      toast('Some PMI.AI sections could not be initialized.', 'error');
+    });
   });
 })();
 
