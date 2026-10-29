@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050505">
+  <meta name="description"
+    content="Find your next favorite film with PMI.AI, a personalized movie discovery experience powered by content-based machine learning.">
+  <title>PMI.AI — Personal Movie Intelligence | vxExplains</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
+</head>
+
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header" id="top">
+    <a class="brand" href="#home" aria-label="PMI.AI home">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span class="brand-type">PMI<span>.AI</span><small>PERSONAL MOVIE INTELLIGENCE · BY VISHAL</small></span>
+    </a>
+    <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Open navigation"
+      aria-expanded="false"><span></span><span></span></button>
+    <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="#home">Home</a>
+      <a class="nav-link" href="#latest">Latest</a>
+      <a class="nav-link" href="#upcoming">Upcoming</a>
+      <a class="nav-link" href="#discover">Discover</a>
+      <a class="nav-link" href="#recommendations">AI Picks</a>
+      <a class="nav-link" href="#how-it-works">How it works</a>
+      <a class="nav-link watchlist-nav" href="#watchlist">Watchlist <span id="watchlist-count">0</span></a>
+    </nav>
+    <label class="nav-search" aria-label="Search movies">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+        <path d="m16 16 4.4 4.4"></path>
+      </svg>
+      <input id="global-search" type="search" placeholder="Find a movie..." autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+  </header>
+
+  <main>
+    <section class="hero section-shell" id="home">
+      <div class="hero-art" aria-hidden="true"></div>
+      <div class="hero-vignette" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="eyebrow"><span class="eyebrow-pulse"></span> CINEMA
+          INTELLIGENCE</div>
+        <h1>Less scrolling.<br><span>More feeling.</span></h1>
+        <p class="hero-copy">Discover your next obsession. Our AI recommendation engine connects your taste to movies
+          worth your time.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#recommendations"><span class="button-icon">✳</span> Explore
+            recommendations <span class="arrow">↗</span></a>
+          <a class="button button-quiet" href="#how-it-works"><span class="play-icon">▶</span> How it works</a>
+        </div>
+        <div class="hero-stats" aria-label="Application facts">
+          <div class="hero-stat"><strong>10,000+</strong><span>Movies in catalogue</span></div>
+          <div class="stat-divider"></div>
+          <div class="hero-stat"><strong>TF-IDF <i>+</i></strong><span>Cosine similarity</span></div>
+          <div class="stat-divider"></div>
+          <div class="hero-stat"><strong class="spark-stat">✦ <em>Yours to find</em></strong><span>Your next
+              favorite</span></div>
+        </div>
+      </div>
+      <aside class="hero-video-card" id="hero-video-card" aria-label="Personal introduction video">
+        <div class="hero-video-header">
+          <div class="hero-video-tag">
+            <span class="hero-video-dot"></span>
+            <span>PERSONAL INTRODUCTION</span>
+          </div>
+          <div class="hero-video-pill">PMI.AI DEMO</div>
+        </div>
+        <div class="hero-video-frame">
+          <video id="hero-intro-video" class="hero-video-element"
+            src="https://res.cloudinary.com/btcndakj/video/upload/v1792777322/WhatsApp_Video_2026-10-23_at_11.04.32_PM.mp4"
+            preload="metadata" autoplay muted loop playsinline
+            aria-label="Vishal Maurya personal introduction to PMI.AI"></video>
+          <button class="hero-video-overlay-play" id="hero-video-overlay-play" type="button" aria-label="Play video">
+            <span class="hero-play-icon" aria-hidden="true">▶</span>
+          </button>
+          <div class="hero-video-badge">
+            <span class="hero-badge-pulse"></span>
+          </div>
+          <div class="hero-video-controls" id="hero-video-controls" role="toolbar"
+            aria-label="Hero video playback controls">
+            <button class="hero-ctrl-btn" id="hero-video-play-btn" type="button" aria-label="Pause video"
+              title="Play / Pause">
+              <span class="ctrl-icon icon-pause" aria-hidden="true">❚❚</span>
+              <span class="ctrl-icon icon-play" aria-hidden="true" hidden>▶</span>
+            </button>
+            <button class="hero-ctrl-btn" id="hero-video-mute-btn" type="button" aria-label="Unmute video"
+              title="Mute / Unmute">
+              <span class="ctrl-icon icon-muted" aria-hidden="true">🔇</span>
+              <span class="ctrl-icon icon-unmuted" aria-hidden="true" hidden>🔊</span>
+            </button>
+            <div class="hero-volume-group" title="Adjust volume">
+              <label for="hero-video-volume-slider" class="sr-only">Adjust volume</label>
+              <input type="range" id="hero-video-volume-slider" class="hero-volume-slider" min="0" max="1" step="0.05"
+                value="0" aria-label="Adjust volume">
+            </div>
+          </div>
+          <div class="hero-video-fallback" id="hero-video-fallback" hidden>
+            <p>Video streaming unavailable</p>
+          </div>
+        </div>
+        <div class="hero-video-footer">
+          <div class="hero-video-author">
+            <div class="author-avatar">VX</div>
+            <div class="author-text">
+              <span class="author-name">vx x PMI</span>
+              <span class="author-role">Creator · Personal Movie Intelligence</span>
+            </div>
+          </div>
+          <a class="hero-video-link" href="#meet-pmi" title="View detailed presentation">
+            <span>Learn More</span> <span class="arrow">↗</span>
+          </a>
+        </div>
+        <div class="hero-video-glow" aria-hidden="true"></div>
+      </aside>
+      <div class="hero-bottom-label"><span>01 / LATEST & UPCOMING</span><span class="scroll-line"></span><span>FRESH &
+          FUTURE PREMIERES</span></div>
+    </section>
+
+    <section class="section-shell carousel-section section-spacing" id="latest">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow eyebrow-muted"><span class="live-dot"></span> LIVE FROM TMDB · RECENTLY RELEASED</div>
+          <h2>Latest <span>releases.</span></h2>
+          <p>Fresh movies hitting theatres and streaming platforms, sorted newest first.</p>
+        </div>
+        <div class="section-controls">
+          <button class="section-refresh-btn" id="refresh-latest" type="button" title="Refresh from live API">
+            <span class="refresh-icon">↺</span> Refresh
+          </button>
+          <div class="carousel-nav-arrows">
+            <button class="carousel-arrow carousel-prev" data-target="latest-carousel" type="button"
+              aria-label="Scroll latest movies left">‹</button>
+            <button class="carousel-arrow carousel-next" data-target="latest-carousel" type="button"
+              aria-label="Scroll latest movies right">›</button>
+          </div>
+        </div>
+      </div>
+      <div class="carousel-container">
+        <div class="movie-carousel" id="latest-carousel" aria-live="polite">
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+        </div>
+      </div>
+      <div class="empty-state" id="latest-empty" hidden>
+        <div class="empty-icon">⌕</div>
+        <h3>No recent releases found</h3>
+        <p>Could not fetch recent releases right now.</p>
+        <button class="button button-secondary" id="retry-latest" type="button">Retry</button>
+      </div>
+    </section>
+
+    <section class="section-shell carousel-section section-spacing" id="upcoming">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow eyebrow-muted"><span class="calendar-dot"></span> ON THE HORIZON · FUTURE PREMIERES</div>
+          <h2>Upcoming <span>movies.</span></h2>
+          <p>Anticipated arrivals scheduled for future release, sorted nearest first.</p>
+        </div>
+        <div class="section-controls">
+          <button class="section-refresh-btn" id="refresh-upcoming" type="button" title="Refresh from live API">
+            <span class="refresh-icon">↺</span> Refresh
+          </button>
+          <div class="carousel-nav-arrows">
+            <button class="carousel-arrow carousel-prev" data-target="upcoming-carousel" type="button"
+              aria-label="Scroll upcoming movies left">‹</button>
+            <button class="carousel-arrow carousel-next" data-target="upcoming-carousel" type="button"
+              aria-label="Scroll upcoming movies right">›</button>
+          </div>
+        </div>
+      </div>
+      <div class="carousel-container">
+        <div class="movie-carousel" id="upcoming-carousel" aria-live="polite">
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+          <div class="movie-skeleton carousel-skeleton"></div>
+        </div>
+      </div>
+      <div class="empty-state" id="upcoming-empty" hidden>
+        <div class="empty-icon">⌕</div>
+        <h3>No upcoming premieres found</h3>
+        <p>Could not fetch upcoming releases right now.</p>
+        <button class="button button-secondary" id="retry-upcoming" type="button">Retry</button>
+      </div>
+    </section>
+
+    <section class="section-shell discover-section section-spacing" id="discover">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow eyebrow-muted">THE LIBRARY</div>
+          <h2>Find your <span>next watch.</span></h2>
+          <p>Explore the catalogue and follow whatever pulls you in.</p>
+        </div>
+        <div class="catalogue-total"><span class="tiny-dot"></span><strong
+            id="catalogue-count">Loading</strong><span>titles</span></div>
+      </div>
+      <div class="filter-bar">
+        <label class="filter-search"><svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.4 4.4"></path>
+          </svg><input id="search-input" type="search" placeholder="Search titles, stories, themes..."
+            autocomplete="off"></label>
+        <label class="select-wrap status-select"><span class="sr-only">Filter by release status</span><select
+            id="status-filter">
+            <option value="all">All Movies</option>
+            <option value="released">Released</option>
+            <option value="upcoming">Upcoming</option>
+          </select><span class="select-chevron">⌄</span></label>
+        <label class="select-wrap industry-select">
+          <span class="sr-only">Filter by movie industry or origin</span>
+          <select id="industry-filter" aria-label="Industry / Origin">
+            <option value="all">All Industries</option>
+            <option value="hollywood">Hollywood / International</option>
+            <option value="bollywood">Bollywood / Hindi</option>
+            <option value="tollywood">Tollywood / Telugu</option>
+            <option value="kollywood">Kollywood / Tamil</option>
+            <option value="mollywood">Mollywood / Malayalam</option>
+            <option value="sandalwood">Sandalwood / Kannada</option>
+            <option value="bengali">Bengali Cinema</option>
+            <option value="marathi">Marathi Cinema</option>
+            <option value="punjabi">Punjabi Cinema</option>
+            <option value="other_indian">Other Indian Cinema</option>
+          </select>
+          <span class="select-chevron">⌄</span>
+        </label>
+        <label class="select-wrap"><span class="sr-only">Filter by genre</span><select id="genre-filter">
+            <option value="">All genres</option>
+          </select><span class="select-chevron">⌄</span></label>
+        <label class="select-wrap"><span class="sr-only">Filter by release year</span><select id="year-filter">
+            <option value="">All Years</option>
+          </select><span class="select-chevron">⌄</span></label>
+        <label class="select-wrap sort-select"><span class="sr-only">Sort movies</span><select id="sort-filter">
+            <option value="recommended" selected>Recommended</option>
+            <option value="popularity">Most Popular</option>
+            <option value="newest">Newest Releases</option>
+            <option value="rating">Top rated</option>
+            <option value="title">Title A–Z</option>
+            <option value="year_asc">Oldest first</option>
+          </select><span class="select-chevron">⌄</span></label>
+        <button class="clear-filters" id="clear-filters" type="button">Reset <span>↺</span></button>
+      </div>
+      <div class="active-filter-line" id="active-filter-line" aria-live="polite">Loading films from the catalogue...
+      </div>
+      <div class="movie-grid" id="movie-grid" aria-live="polite">
+        <div class="movie-skeleton"></div>
+        <div class="movie-skeleton"></div>
+        <div class="movie-skeleton"></div>
+        <div class="movie-skeleton"></div>
+        <div class="movie-skeleton"></div>
+        <div class="movie-skeleton"></div>
+      </div>
+      <div class="empty-state" id="discover-empty" hidden>
+        <div class="empty-icon">⌕</div>
+        <h3 id="discover-empty-title">No films in this orbit</h3>
+        <p id="discover-empty-desc">Try another title, genre, year, industry, or release status.</p>
+        <button class="button button-secondary" id="empty-reset" type="button">Clear filters</button>
+      </div>
+      <div class="load-more-wrap"><span id="catalogue-status"></span><button class="button button-outline"
+          id="load-more" type="button" hidden>Load more titles <span>↓</span></button></div>
+    </section>
+
+    <section class="recommend-section section-spacing" id="recommendations">
+      <div class="recommend-orbit orbit-one" aria-hidden="true"></div>
+      <div class="recommend-orbit orbit-two" aria-hidden="true"></div>
+      <div class="section-shell">
+        <div class="recommend-hero-header">
+          <div class="eyebrow eyebrow-gold"><span class="ai-star">✳</span> THE PMI.AI ENGINE · AI CINEMA PICKER</div>
+          <h2>Find your <span>next favorite.</span></h2>
+          <p>Tell us your vibe. We'll look beyond the obvious and discover the films, stories, and worlds that connect
+            with your taste.</p>
+          <div class="recommend-status-bar" aria-hidden="true">
+            <span class="deco-dot"></span>
+            <span>YOUR VIBE PROFILE</span>
+            <span class="deco-arrow">→</span>
+            <span class="deco-highlight">CINEMATIC MATCH</span>
+          </div>
+        </div>
+
+        <div class="recommend-workspace">
+          <div class="workspace-topline">
+            <span class="workspace-dot"></span>
+            <span>AI CINEMA PICKER</span>
+            <span class="workspace-step" id="vibe-counter">0 / 5 selected</span>
+          </div>
+
+          <form id="recommend-form" class="recommend-form" novalidate>
+            <!-- SECTION A: Visual Mood Cards -->
+            <div class="vibe-section">
+              <div class="vibe-heading-wrap">
+                <div class="vibe-title-group">
+                  <h3 class="vibe-main-title">Fine-Tune Your Vibe</h3>
+                  <p class="vibe-subtitle">Select up to 5 cinematic moods, narrative themes, or genres.</p>
+                </div>
+              </div>
+              <div class="vibe-grid" id="preference-genres" role="group" aria-label="Fine-tune your vibe">
+                <span class="genre-loading">Loading vibes...</span>
+              </div>
+            </div>
+
+            <!-- SECTION B: Reference Movie Field with Real Autocomplete -->
+            <div class="movie-name-section">
+              <label for="recommend-title">
+                <span class="label-heading">Fine-tune your vibe (optional)</span>
+                <span class="label-badge">Movie name (optional)</span>
+              </label>
+              <div class="movie-input-wrap" id="movie-input-wrap">
+                <span class="input-spark">✳</span>
+                <input id="recommend-title" name="title" type="text"
+                  placeholder="Enter a movie you love, or leave this blank" autocomplete="off" role="combobox"
+                  aria-expanded="false" aria-autocomplete="list" aria-controls="movie-autocomplete-dropdown">
+                <button type="button" class="input-clear-btn" id="movie-clear-btn" aria-label="Clear movie title"
+                  hidden>✕</button>
+                <span class="input-shortcut">↵</span>
+              </div>
+              <div class="movie-autocomplete-dropdown" id="movie-autocomplete-dropdown" role="listbox" hidden></div>
+              <datalist id="movie-options"></datalist>
+            </div>
+
+            <!-- SECTION C: Choose Your Industry -->
+            <div class="industry-section">
+              <div class="industry-heading-wrap">
+                <div class="industry-title-group">
+                  <h3 class="industry-main-title">Choose Your Industry (Optional)</h3>
+                  <p class="industry-subtitle">Filter by cinema origin, or leave as All Industries for global discovery.
+                  </p>
+                </div>
+              </div>
+              <div class="industry-chips-grid" id="recommend-industry-options" role="radiogroup"
+                aria-label="Choose your industry (optional)">
+                <span class="industry-loading">Loading industries...</span>
+              </div>
+            </div>
+
+            <!-- SECTION D: Optional Preference Refinement Accordion -->
+            <div class="preference-refinement-wrap">
+              <button class="refinement-toggle-btn" id="refinement-toggle" type="button" aria-expanded="false">
+                <span class="refinement-icon">⚙</span>
+                <span class="refinement-label">Fine-tune your preferences (optional)</span>
+                <span class="refinement-chevron">⌄</span>
+              </button>
+              <div class="refinement-panel" id="refinement-panel" hidden>
+                <div class="refinement-grid">
+                  <div class="refinement-field">
+                    <label for="pref-limit">Recommendation Count</label>
+                    <select id="pref-limit" class="refinement-select">
+                      <option value="6">6 Recommendations</option>
+                      <option value="8" selected>8 Recommendations (Standard)</option>
+                      <option value="12">12 Recommendations</option>
+                      <option value="16">16 Recommendations</option>
+                    </select>
+                  </div>
+                  <div class="refinement-field">
+                    <label for="pref-era">Release Period</label>
+                    <select id="pref-era" class="refinement-select">
+                      <option value="all" selected>All Eras (Classics to Modern)</option>
+                      <option value="2020s">Modern Era (2020s)</option>
+                      <option value="2010s">2010s Decade</option>
+                      <option value="classics">Vintage &amp; Classics (Pre-2010)</option>
+                    </select>
+                  </div>
+                  <div class="refinement-field">
+                    <label for="pref-min-rating">Quality Threshold</label>
+                    <select id="pref-min-rating" class="refinement-select">
+                      <option value="0" selected>Any Rating</option>
+                      <option value="6.5">★ 6.5+ Highly Rated</option>
+                      <option value="7.5">★ 7.5+ Critically Acclaimed</option>
+                      <option value="8.0">★ 8.0+ Masterpieces</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBMIT ACTION -->
+            <button class="button button-primary find-button" id="find-movies" type="submit">
+              <span class="button-icon">✳</span> Find My Movie <span class="arrow">↗</span>
+            </button>
+            <p class="privacy-note"><span>◈</span> Curated in real-time. No login or saved account required.</p>
+          </form>
+
+          <div class="workspace-foot">
+            <span>ENGINE</span>
+            <strong>HYBRID TMDB &amp; ML</strong>
+            <span class="workspace-foot-dot"></span>
+            <strong>VIBE MAPPING</strong>
+            <span class="workspace-foot-version">PMI / 2.0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-shell recommendation-results-wrap" id="recommendation-results-wrap" hidden>
+        <div class="results-heading">
+          <div>
+            <div class="eyebrow eyebrow-muted">YOUR PERSONAL MATCHES</div>
+            <h3 id="results-title">Because you loved <span>Interstellar</span></h3>
+            <p id="results-subtitle">Ranked by content similarity and your selected genre preferences.</p>
+          </div>
+          <button class="button button-outline" type="button" id="new-search">Try another search <span>↻</span></button>
+        </div>
+        <div id="vibe-fallback-notice" class="vibe-fallback-notice" hidden></div>
+        <div class="movie-grid recommendation-grid" id="recommendation-grid"></div>
+      </div>
+    </section>
+
+    <section class="section-shell how-section section-spacing" id="how-it-works">
+      <div class="section-heading centered-heading">
+        <div>
+          <div class="eyebrow eyebrow-muted">UNDER THE HOOD</div>
+          <h2>Good taste isn't <span>random.</span></h2>
+          <p>A little movie love. A little machine learning. A lot less scrolling.</p>
+        </div>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-top"><span>01</span>
+            <div class="step-graphic graphic-film"><span></span><span></span><span></span></div>
+          </div>
+          <h3>Choose a movie</h3>
+          <p>Start with something you already love. Its genres, plot, keywords and creative team shape the starting
+            point.</p>
+          <div class="step-foot">INPUT <span>↗</span></div>
+        </article>
+        <article class="step-card step-card-featured">
+          <div class="step-top"><span>02</span>
+            <div class="step-graphic graphic-ai"><i>✳</i><span></span><span></span></div>
+          </div>
+          <h3>AI reads the vibe</h3>
+          <p>TF-IDF turns descriptive text into numeric vectors. Cosine similarity compares the direction of those
+            vectors.</p>
+          <div class="step-foot">ANALYZE <span>↗</span></div>
+        </article>
+        <article class="step-card">
+          <div class="step-top"><span>03</span>
+            <div class="step-graphic graphic-spark"><span>✦</span><i>✳</i><span>✦</span></div>
+          </div>
+          <h3>Discover your next</h3>
+          <p>Movies are ranked by similarity, with an optional boost for genres you choose. Every match includes a
+            reason.</p>
+          <div class="step-foot">DISCOVER <span>↗</span></div>
+        </article>
+      </div>
+      <div class="pipeline"><span>YOUR MOVIE</span><i>→</i><span class="pipeline-active">TEXT
+          FEATURES</span><i>→</i><span class="pipeline-active">TF-IDF MATRIX</span><i>→</i><span
+          class="pipeline-active">COSINE SIMILARITY</span><i>→</i><span>TOP MATCHES</span></div>
+    </section>
+
+    <section class="section-shell watchlist-section section-spacing" id="watchlist">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow eyebrow-muted">THE LATER LIST</div>
+          <h2>For your <span>next movie night.</span></h2>
+          <p>Keep the good ones close. Your list is saved on this device.</p>
+        </div>
+        <div class="watchlist-header-count"><span id="watchlist-section-count">0</span> SAVED</div>
+      </div>
+      <div id="watchlist-grid" class="movie-grid watchlist-grid"></div>
+      <div id="watchlist-empty" class="watchlist-empty">
+        <div class="empty-orbit">✳</div>
+        <h3>Your watchlist is a blank canvas.</h3>
+        <p>Tap the bookmark on any film that catches your eye.</p><a class="button button-secondary"
+          href="#discover">Explore the catalogue <span>↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="section-shell footer-main"><a class="brand footer-brand" href="#home"><span
+          class="brand-mark"><span></span><span></span><span></span></span><span
+          class="brand-type">PMI<span>.AI</span><small>PERSONAL MOVIE INTELLIGENCE · BY VISHAL MAURYA</small></span></a>
+      <p>Less scrolling. More feeling.<br><span>A personalized cinema intelligence experiment by <a
+            href="https://www.vishalmauryaofficial.in/" target="_blank" rel="noopener"
+            class="footer-portfolio-link">Vishal Maurya</a>, powered by machine learning.</span></p>
+      <div class="footer-links"><a href="#latest">Latest</a><a href="#upcoming">Upcoming</a><a
+          href="#discover">Discover</a><a href="#recommendations">AI Picks</a><a href="#how-it-works">How it works</a>
+      </div>
+    </div>
+    <div class="section-shell footer-bottom"><span>© <span id="current-year"></span> PMI.AI · By <a
+          href="https://www.vishalmauryaofficial.in/" target="_blank" rel="noopener"
+          class="footer-portfolio-link">Vishal Maurya ↗</a></span><span>BUILT WITH <b>HTML</b> <i>·</i> <b>CSS</b>
+        <i>·</i> <b>JAVASCRIPT</b> <i>·</i> <b>FLASK</b> <i>·</i> <b>SCIKIT-LEARN</b></span><a href="#top">BACK TO TOP
+        ↑</a></div>
+  </footer>
+
+  <div class="modal-backdrop" id="movie-modal" hidden>
+    <section class="movie-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-close" id="modal-close" type="button" aria-label="Close movie details">×</button>
+      <div class="modal-hero"><img id="modal-backdrop" src="" alt="">
+        <div class="modal-hero-gradient"></div>
+        <div class="modal-hero-copy">
+          <div class="eyebrow"><span class="eyebrow-pulse"></span> MOVIE PROFILE</div>
+          <h2 id="modal-title">Movie title</h2>
+          <div id="modal-meta" class="modal-meta"></div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-poster"><img id="modal-poster" src="" alt="Movie poster"></div>
+        <div class="modal-details">
+          <p id="modal-overview"></p>
+          <div class="modal-info-grid" id="modal-info-grid"></div>
+          <div class="modal-explanation" id="modal-explanation" hidden></div>
+          <div class="modal-actions"><button class="button button-primary" id="modal-watchlist" type="button">＋ Add to
+              watchlist</button><button class="button button-outline" id="modal-similar" type="button">Find similar
+              <span>↗</span></button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+</body>
+
+</html>
